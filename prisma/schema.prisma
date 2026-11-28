@@ -15,11 +15,10 @@ datasource db {
 }
 
 model User {
-  id String @id @default(uuid())
+  id String @id
 
-  email String
   username String
-  name String?
+  displayName String?
   description String?
 
   createdAt DateTime @default(now())
@@ -31,8 +30,6 @@ model User {
 
   likesGiven    UserLike[] @relation("LikesGiven")
   likesReceived UserLike[] @relation("LikesReceived")
-
-  @@unique([email, username])
 }
 
 model UserLike {
@@ -50,7 +47,7 @@ model UserLike {
 model Post {
   id String @id @default(cuid())
 
-  title String
+  title String?
   content String
 
   authorId String
