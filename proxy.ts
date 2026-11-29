@@ -1,11 +1,12 @@
-import { NextRequest, NextResponse } from 'next/server'
+// proxy.ts (project root, or src/)
+import { NextResponse, type NextRequest } from "next/server"
 
-export function proxy(request: NextRequest) {
-  const url = request.nextUrl.clone()
-  url.pathname = "/home"
-  return NextResponse.rewrite(url)
+export async function proxy(request: NextRequest) {
+  const response = NextResponse.next({ request })
+
+  return response
 }
 
 export const config = {
-  matcher: '/',
+  matcher: ["/"],
 }

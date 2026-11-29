@@ -1,10 +1,14 @@
-import prisma from "@/app/_lib/prisma"
+import prisma from "@/_lib/prisma"
+import { requireProfile } from "@/_lib/auth"
+import { connection } from "next/server"
 
 export default async function Home({
   searchParams
 } : {
   searchParams? : { [keys : string] : string | string[] | undefined}
 }) {
+  await connection()
+  await requireProfile()
   const users = await prisma.user.findMany()
 
   return (
@@ -21,7 +25,7 @@ export default async function Home({
         <ol className="list-decimal mx-[1em]">
           {users.length !== 0 ? users.map((user) => (
             <li key={user.id}>
-              {user.username} {user.name ?? ""}
+              {user.username} {user.username ?? ""}
             </li>
           )) : "no users"}
         </ol>

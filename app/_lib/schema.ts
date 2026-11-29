@@ -20,6 +20,12 @@ export const updateUser = baseUser.pick({
     password : true
 })
 
+export const createUser = baseUser.pick({
+    username : true,
+    displayName : true,
+    description : true
+})
+
 export const publicUser = baseUser.pick({
     username : true,
     displayName : true,
@@ -49,7 +55,13 @@ export const comment = z.object({
     postId : post.shape.id
 })
 
-export type Comment = z.infer<typeof comment>
+export const publicComment = comment.pick({
+    content : true,
+    postId : true
+})
+
+export type Comment = z.infer<typeof publicComment>
+
 
 export const postLike = z.object({
     userId : baseUser.shape.id,
@@ -63,4 +75,8 @@ export const userLike = z.object({
     likedId : baseUser.shape.id
 })
 
-export type UserLike = z.infer<typeof userLike>
+export const publicUserLike = userLike.pick({
+    likedId : true
+})
+
+export type UserLike = z.infer<typeof publicUserLike>

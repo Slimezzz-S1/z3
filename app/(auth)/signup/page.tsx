@@ -2,8 +2,11 @@
 
 import { useState } from "react"
 import { authUser } from "@/_lib/schema"
+import { signUp } from "@/action"
+import { useRouter } from "next/navigation"
 
 export default function SignUpPage() {
+    const router = useRouter()
     const [isLoading, setIsLoading] = useState<boolean>(false)
     const [error, setError] = useState<string | null>(null)
 
@@ -20,13 +23,25 @@ export default function SignUpPage() {
             return
         }
         
-        const result = authUser.safeParse({ email : email, password : password })
-        if (!result.success) {
-            setError(result.error.issues[0].message)
+        const parseResult = authUser.safeParse({ email : email, password : password })
+        if (!parseResult.success) {
+            setError(parseResult.error.issues[0].message)
             return
         }
 
         setIsLoading(true)
+
+        const result = await signUp(parseResult.data.email, parseResult.data.password)
+        if (!result.success) {
+            setError(result.error?.toString() ?? "")
+            setIsLoading(false)
+            return
+        }
+
+        setIsLoading(false)
+
+        router.push("/")
+        router.refresh()
     }
 
     return (

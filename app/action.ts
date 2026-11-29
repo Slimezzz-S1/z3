@@ -1,34 +1,53 @@
 "use server"
 
 import prisma from "@/_lib/prisma"
-import { authUser, Post, publicPost, publicUser, User } from "@/_lib/schema"
+import { authUser, Comment, Post, publicComment, publicPost, publicUser, publicUserLike, User, UserLike } from "@/_lib/schema"
 import { createClient } from "@/_lib/supabase/server"
+import { isAuthRetryableFetchError } from "@supabase/supabase-js"
 
 export async function signUp(email : string, password : string) {
     const result = authUser.safeParse({ email, password })
     if (!result.success) return {
         success : false,
         message : "One or more following errors",
-        errors : result.error.issues
+        error : result.error.issues[0]
     }
 
-    const supabase = await createClient()
+    try {
+        const supabase = await createClient()
+    
+        const { data, error } = await supabase.auth.signUp({ email : result.data.email, password : result.data.password })
+    
+        if (!error) {
+            return {
+                success : true,
+                message : "Successfully signed up!",
+                data : { id : data.user?.id }
+            }
+        }
 
-    const { data, error } = await supabase.auth.signUp({ email : result.data.email, password : result.data.password })
+        console.log("signUp failed : ", error)
 
-    if (error || !data) {
+        if (isAuthRetryableFetchError(error)) return {
+            success : false,
+            message : "service unavailable, please try again.",
+            error : "service unavailable, please try again."
+        }
+
         return {
             success : false,
             message : "Could not sign up",
             error : error?.message
         }
+    } catch (e) {
+        console.error("signUp failed : ", e)
+
+        return {
+            success: false,
+            message: "Something went wrong, please try again later"
+        }
     }
 
-    return {
-        success : true,
-        message : "Successfully signed up!",
-        data : data
-    }
 }
 
 export async function createAccount(user : User) {
@@ -39,7 +58,7 @@ export async function createAccount(user : User) {
         errors : result.error.issues
     }
 
-    const {data, error} = await getUser()
+    const {data, error} = await getCurrentUser()
     if (error || !data) return {
         success : false,
         message : "Not Authorized!",
@@ -69,7 +88,7 @@ export async function createPost(post : Post) {
         errors : result.error.issues
     }
 
-    const { data, error } = await getUser()
+    const { data, error } = await getCurrentUser()
     if (error || !data) return {
         success : false,
         message : "Not Authorized!",
@@ -92,7 +111,7 @@ export async function createPost(post : Post) {
     }
 }
 
-export async function getUser() {
+export async function getCurrentUser() {
     const supabase = await createClient()
 
     const { data, error } = await supabase.auth.getUser()
@@ -106,16 +125,11 @@ export async function getUser() {
     }
 }
 
-export async function validateUser() {
+export async function validateCurrentUser() : Promise<boolean> {
     const supabase = await createClient()
 
     const { data, error } = await supabase.auth.getUser()
-    if (error) return {
-        success : false,
-        message : "Not authorized!",
-        data : undefined,
-        error : error
-    }
+    if (error) return false
 
     const userId = data.user.id
     const user = await prisma.user.findUnique({
@@ -124,16 +138,94 @@ export async function validateUser() {
         }
     })
 
-    if (!user) return {
-        success : false,
-        message : "User not found!",
-        data : undefined,
-        error : "User not found"
-    }
+    if (!user) return false
     
+    return true
+}
+
+export async function getUser(userId : string) {
+    const findUser = await prisma.user.findUnique({
+        where : {
+            id : userId
+        }
+    })
+    if (!findUser) return {
+        success : false,
+        message : "user doesnt exist",
+        error : "user doesnt exist"
+    }
+
     return {
         success : true,
-        message : "user exists!",
-        data : user
+        message : "user exists",
+        data : findUser
+    }
+}
+
+export async function validateUser(userId : string) : Promise<boolean> {
+    const findUser = await prisma.user.findUnique({
+        where : {
+            id : userId
+        }
+    })
+    if (!findUser) return false
+
+    return true
+}
+
+export async function createComment(comment : Comment) {
+    const result = publicComment.safeParse(comment)
+    if (!result.success) return {
+        success : false,
+        message : "One or more following errors",
+        errors : result.error.issues
+    }
+
+    const { data, error } = await getCurrentUser()
+    if (error || !data) return {
+        success : false,
+        message : "Something wrong happend",
+        error : error
+    }
+
+    const post = await prisma.post.findUnique({
+        where : {
+            id : result.data.postId
+        }
+    })
+    if (!post) return {
+        success : false,
+        message : "post doesnt even exist!",
+    }
+
+    const userId = data.id
+    const commentGenerated = await prisma.comment.create({
+        data : {
+            content : result.data.content,
+            authorId : userId,
+            postId : result.data.postId
+        }
+    })
+
+    return {
+        success : true,
+        message : "Comment successfully generated!",
+        data : commentGenerated
+    }
+}
+
+export async function likeUser(userLike : UserLike) {
+    const result = publicUserLike.safeParse(userLike)
+    if (!result.success) return {
+        success : false,
+        message : "Something wrong happend",
+        erorrs : result.error.issues
+    }
+
+    const { data, error } = await getCurrentUser()
+    if (error || !data) return {
+        success : false,
+        message : "something wrong happend",
+        error : error
     }
 }
